@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>デジタル屏風 — Digital Byōbu</title>
+<style>
+  :root{
+    --bg:#1a1410;
+    --ink:#1c1a17;
+    --paper:#f3ead3;
+    --gold-a:#e9c75a;
+    --gold-b:#caa029;
+    --gold-c:#a87f17;
+    --accent:#b5472f;
+    --line:#3a322a;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 700px at 50% -10%, #2c2317 0%, #15100b 60%, #0d0a07 100%);
+    color:#e8e0d0;
+    font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  header{
+    text-align:center;
+    padding:48px 20px 8px;
+  }
+  header h1{
+    margin:0;
+    font-size:clamp(28px,5vw,52px);
+    letter-spacing:.35em;
+    font-weight:600;
+    background:linear-gradient(180deg,#f7e9b6,#d9b24a 55%,#a87f17);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 2px 30px rgba(202,160,41,.25);
+  }
+  header .sub{
+    margin-top:10px;letter-spacing:.45em;font-size:13px;color:#b9ad90;
+  }
+  header p.lead{
+    max-width:760px;margin:22px auto 0;line-height:2;font-size:15px;color:#cabfa6;
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+  }
+
+  .controls{
+    position:sticky;top:0;z-index:50;
+    display:flex;gap:22px;align-items:center;justify-content:center;flex-wrap:wrap;
+    padding:14px 20px;margin:24px auto 8px;max-width:900px;
+    background:rgba(20,15,10,.72);backdrop-filter:blur(8px);
+    border:1px solid rgba(202,160,41,.25);border-radius:14px;
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;font-size:13px;
+  }
+  .controls label{display:flex;align-items:center;gap:10px;color:#cabfa6;}
+  .controls input[type=range]{width:160px;accent-color:var(--gold-b);}
+  .controls button{
+    cursor:pointer;border:1px solid rgba(202,160,41,.4);background:transparent;
+    color:#e9c75a;padding:7px 14px;border-radius:9px;font:inherit;letter-spacing:.05em;
+    transition:.2s;
+  }
+  .controls button:hover{background:rgba(202,160,41,.15);}
+  .controls button.active{background:var(--gold-b);color:#1a1208;border-color:var(--gold-b);}
+
+  .grid{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));
+    gap:38px 30px;max-width:1500px;margin:30px auto 80px;padding:0 26px;
+  }
+  @media(max-width:520px){.grid{grid-template-columns:1fr;padding:0 14px;}}
+
+  .card{
+    display:flex;flex-direction:column;align-items:center;
+  }
+  .card .caption{
+    margin-bottom:16px;text-align:center;
+  }
+  .card .caption .ttl{
+    font-size:21px;letter-spacing:.22em;color:#f0e6c8;
+  }
+  .card .caption .meta{
+    margin-top:8px;font-size:13.5px;letter-spacing:.06em;color:#cbbf9f;line-height:1.7;
+    font-family:"Hiragino Kaku Gothic ProN",sans-serif;
+  }
+
+  /* ---- 屏風本体 ---- */
+  .byobu{
+    perspective:1700px;
+    width:100%;
+    cursor:pointer;
+  }
+  .byobu .stage{
+    display:flex;justify-content:center;align-items:flex-end;
+    transform-style:preserve-3d;
+    transition:transform .5s ease;
+  }
+  .panels{
+    display:flex;transform-style:preserve-3d;
+    filter:drop-shadow(0 26px 26px rgba(0,0,0,.55));
+  }
+  .panel{
+    position:relative;
+    height:210px;
+    background-repeat:no-repeat;
+    background-size:var(--art-w) 100%;
+    transform-style:preserve-3d;
+    border-left:1px solid rgba(40,30,15,.35);
+    border-right:1px solid rgba(40,30,15,.35);
+    transition:transform .5s ease, width .5s ease, box-shadow .5s ease;
+    backface-visibility:hidden;
+  }
+  /* 折りの陰影：奇数パネルは右が陰、偶数は左が陰 */
+  .panel::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    transition:opacity .5s ease, background .5s ease;
+  }
+  .panel.fold-l::after{
+    background:linear-gradient(90deg, rgba(0,0,0,var(--shade)) 0%, rgba(255,250,230,calc(var(--hi))) 14%, rgba(255,255,255,0) 45%, rgba(0,0,0,calc(var(--shade)*.5)) 100%);
+  }
+  .panel.fold-r::after{
+    background:linear-gradient(90deg, rgba(0,0,0,calc(var(--shade)*.5)) 0%, rgba(255,255,255,0) 55%, rgba(255,250,230,calc(var(--hi))) 86%, rgba(0,0,0,var(--shade)) 100%);
+  }
+  /* 縁（漆塗りの框） */
+  .byobu .frame-wrap{position:relative;}
+
+  footer{
+    text-align:center;padding:30px 20px 60px;color:#7d7358;font-size:12px;letter-spacing:.2em;
+    font-family:"Hiragino Kaku Gothic ProN",sans-serif;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>びょうぶ</h1>
+  <div class="sub">デジタル びょうぶ ・ DIGITAL BYŌBU</div>
+  <p class="lead">
+    「びょうぶ」は、おりたたみができる大きな絵だよ。むかしむかし、中国（ちゅうごく）で生まれて、
+    日本（にほん）にやってきたんだ。<br>
+    もとは「風（かぜ）をふせぐ」ためのものだったけど、だんだんキラキラの金（きん）でかざった、
+    とってもきれいな絵になったよ。<br>
+    おりまげると、ひかりのあたりかたがかわって、絵がいきているみたいに見えるよ。
+    下のボタンで、いろいろうごかしてあそんでみてね！
+  </p>
+</header>
+
+<div class="controls">
+  <label>おりまげる
+    <input id="angle" type="range" min="0" max="60" value="34" />
+  </label>
+  <button id="openAll">ひらく</button>
+  <button id="foldAll">たたむ</button>
+  <button id="shimmer" class="active">✨ キラキラ ON</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<footer>絵をクリックすると、ひらいたり とじたり できるよ ☆</footer>
+
+<script>
+/* =========================================================
+   デジタル屏風  —  SVGで描いた連続画を、折りパネルへスライス
+   ========================================================= */
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+/* ---- 共通：金地のテクスチャ（箔の継ぎ目） ---- */
+function goldLeaf(W,H,c1='#e9c75a',c2='#caa029',c3='#b08a1e'){
+  let tiles='';
+  const s=26;
+  for(let y=0;y<H;y+=s){
+    for(let x=0;x<W;x+=s){
+      const k=((x*7+y*13)%5)/5;
+      const op=(0.04+k*0.07).toFixed(3);
+      tiles+=`<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="#000" opacity="${op}"/>`;
+      tiles+=`<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="none" stroke="#7a5e12" stroke-width="0.5" opacity="0.18"/>`;
+    }
+  }
+  return `
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${c1}"/>
+        <stop offset="0.55" stop-color="${c2}"/>
+        <stop offset="1" stop-color="${c3}"/>
+      </linearGradient>
+    </defs>
+    <rect width="${W}" height="${H}" fill="url(#g)"/>
+    ${tiles}`;
+}
+function flat(W,H,col){return `<rect width="${W}" height="${H}" fill="${col}"/>`;}
+
+/* ---- 描画ヘルパ ---- */
+function cloud(x,y,s,col='#efe7cf',op=0.85){
+  return `<g transform="translate(${x},${y}) scale(${s})" fill="${col}" opacity="${op}">
+    <ellipse cx="0" cy="0" rx="34" ry="11"/><ellipse cx="24" cy="-6" rx="22" ry="9"/>
+    <ellipse cx="-22" cy="-4" rx="20" ry="8"/><ellipse cx="6" cy="6" rx="26" ry="9"/></g>`;
+}
+function mist(W,H){
+  let m='';
+  for(let i=0;i<5;i++){
+    const y=30+i*((H-60)/4)+(i%2?8:-6);
+    m+=cloud(W*(0.15+0.18*i),y,0.8+0.2*(i%3),'#efe7cf',0.45);
+  }
+  return m;
+}
+
+/* ====== 10種の画題 ====== */
+const ART = {
+
+/* 1. 竜虎図 */
+ryuko(W,H){
+  // 竹
+  let bamboo='';
+  for(const bx of [40,72,104]){
+    bamboo+=`<rect x="${bx}" y="0" width="14" height="${H}" fill="#2f7d34"/>
+      <rect x="${bx}" y="0" width="5" height="${H}" fill="#4ea152" opacity=".7"/>`;
+    for(let s=40;s<H;s+=64) bamboo+=`<rect x="${bx-2}" y="${s}" width="18" height="4" fill="#1d5a23"/>`;
+  }
+  bamboo+=`<g stroke="#2f7d34" stroke-width="6" fill="none" stroke-linecap="round">
+    <path d="M50 60 Q-10 30 -40 70"/><path d="M118 90 Q170 60 210 96"/></g>
+    <g fill="#3f9143"><path d="M-30 66 q-26 -6 -44 4 q24 12 44 -4"/><path d="M196 92 q26 -6 46 6 q-26 12 -46 -6"/></g>`;
+  // 虎（うずくまる）
+  const tx=W*0.42, ty=H*0.52;
+  let tiger=`<g transform="translate(${tx},${ty})">
+    <path d="M-110 50 C-150 40 -150 0 -120 -8 C-150 -30 -120 -64 -80 -50
+             C-60 -78 0 -84 30 -60 C70 -78 130 -50 150 -8
+             C175 -20 195 -2 178 18 C200 26 198 56 170 56
+             C150 84 70 96 20 80 C-30 96 -90 88 -110 50 Z"
+          fill="#e08a2c" stroke="#5b3410" stroke-width="2.5"/>
+    <path d="M-118 -6 C-90 -34 -40 -40 -20 -18 C-44 -8 -78 -2 -118 -6 Z" fill="#f6efe0"/>
+    <g stroke="#241208" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".9">
+      <path d="M-70 -50 q8 24 4 50"/><path d="M-40 -56 q6 30 2 60"/>
+      <path d="M-6 -58 q4 32 0 64"/><path d="M30 -54 q2 30 -2 60"/>
+      <path d="M66 -44 q0 28 -6 54"/><path d="M104 -28 q-4 24 -12 46"/>
+      <path d="M138 -2 q-12 16 -28 26"/><path d="M150 26 q-18 12 -34 16"/></g>
+    <circle cx="-92" cy="-16" r="14" fill="#f6efe0" stroke="#5b3410" stroke-width="2"/>
+    <circle cx="-96" cy="-16" r="4.5" fill="#1f1206"/>
+    <path d="M-120 -2 q-14 6 -6 16 q10 4 16 -6" fill="#f6efe0" stroke="#5b3410" stroke-width="2"/>
+    <path d="M-118 6 l-14 2 M-118 12 l-13 5" stroke="#241208" stroke-width="1.3"/>
+    <path d="M150 -10 C200 -40 230 -10 210 24 C232 30 224 64 196 54" fill="none" stroke="#e08a2c" stroke-width="13" stroke-linecap="round"/>
+    <path d="M150 -10 C200 -40 230 -10 210 24 C232 30 224 64 196 54" fill="none" stroke="#241208" stroke-width="13" stroke-linecap="round" stroke-dasharray="3 16" opacity=".85"/>
+  </g>`;
+  // 岩
+  const rock=`<g transform="translate(${W*0.84},${H*0.82})">
+    <path d="M-70 40 L-30 -34 L4 -8 L40 -40 L86 38 Z" fill="#5d6b63" stroke="#2f3a33" stroke-width="2"/>
+    <path d="M-30 -34 L4 -8 L-6 40 L-44 40 Z" fill="#76857b"/>
+    <path d="M40 -40 L86 38 L40 40 L24 -2 Z" fill="#46524b"/></g>`;
+  // 龍（雲中）
+  const dragon=`<g transform="translate(${W*0.8},${H*0.28})" stroke="#3a352c" stroke-width="2.2" fill="none" opacity=".88">
+    <path d="M120 -20 C70 -10 40 30 -10 24 C-50 20 -60 -20 -30 -36"
+          stroke="#6f6650" stroke-width="11" stroke-linecap="round"/>
+    <path d="M120 -20 C70 -10 40 30 -10 24" stroke="#bcae86" stroke-width="3" stroke-dasharray="2 8"/>
+    <path d="M124 -26 q26 -10 40 8 q-6 22 -30 16 q12 14 -2 24 q-22 4 -22 -16"
+          fill="#7a715a" stroke="#3a352c"/>
+    <circle cx="150" cy="-18" r="3.2" fill="#1f1206" stroke="none"/>
+    <path d="M132 -40 l10 -14 M150 -38 l8 -16" stroke="#7a715a" stroke-width="4"/>
+  </g>`;
+  return goldLeaf(W,H)+mist(W,H)+bamboo+dragon+tiger+rock;
+},
+
+/* 2. 風神雷神図 */
+fujinRaijin(W,H){
+  const raijin=`<g transform="translate(${W*0.2},${H*0.42})">
+    <g fill="none" stroke="#3a3326" stroke-width="6">
+      ${Array.from({length:14},(_,i)=>{const a=i/14*Math.PI*2;const r=78;return `<circle cx="${Math.cos(a)*r}" cy="${Math.sin(a)*r}" r="9" fill="#efe7cf" stroke="#b5472f" stroke-width="3"/>`;}).join('')}
+      <circle cx="0" cy="0" r="78" stroke="#b5472f" stroke-width="3" opacity=".5"/>
+    </g>
+    <ellipse cx="0" cy="20" rx="42" ry="48" fill="#f4ecd8"/>
+    <path d="M-30 -10 q30 -40 60 0 q-30 16 -60 0" fill="#3a2a14"/>
+    <circle cx="-14" cy="6" r="6" fill="#b5472f"/><circle cx="16" cy="6" r="6" fill="#b5472f"/>
+    <path d="M-22 30 q22 18 44 0" fill="none" stroke="#7a1f12" stroke-width="3"/>
+    <path d="M-44 50 q44 30 88 0 l-6 40 q-38 24 -76 0 Z" fill="#3f6f4a"/>
+  </g>`;
+  const fujin=`<g transform="translate(${W*0.8},${H*0.5})">
+    <path d="M-70 -70 C40 -90 70 60 -20 70" fill="none" stroke="#f0e8d4" stroke-width="12" stroke-linecap="round"/>
+    <path d="M-70 -70 C40 -90 70 60 -20 70" fill="none" stroke="#2a3a55" stroke-width="3" stroke-dasharray="3 10"/>
+    <ellipse cx="0" cy="14" rx="40" ry="46" fill="#5a9a5e"/>
+    <path d="M-28 -12 q28 -36 56 0 q-28 14 -56 0" fill="#2f3a14"/>
+    <circle cx="-13" cy="2" r="5.5" fill="#f4d24a"/><circle cx="15" cy="2" r="5.5" fill="#f4d24a"/>
+    <path d="M-20 28 q20 16 40 0" fill="#7a1f12"/>
+    <path d="M-40 46 q40 26 80 0 l-6 38 q-34 22 -68 0 Z" fill="#2f4f7a"/>
+  </g>`;
+  let darkCloud='';
+  for(let i=0;i<6;i++) darkCloud+=cloud(W*(0.1+0.15*i),H*(0.72+(i%2?0.06:-0.04)),0.9,'#5a5340',0.7);
+  return goldLeaf(W,H,'#d9b347','#c0951f','#9c7414')+darkCloud+raijin+fujin;
+},
+
+/* 3. 花鳥図 */
+kacho(W,H){
+  // 梅の老木
+  let tree=`<path d="M${W*0.62} ${H} C${W*0.55} ${H*0.6} ${W*0.74} ${H*0.55} ${W*0.66} ${H*0.2}"
+    fill="none" stroke="#5a4326" stroke-width="16" stroke-linecap="round"/>
+    <path d="M${W*0.66} ${H*0.42} C${W*0.8} ${H*0.36} ${W*0.9} ${H*0.46} ${W*0.97} ${H*0.34}"
+    fill="none" stroke="#5a4326" stroke-width="9" stroke-linecap="round"/>
+    <path d="M${W*0.64} ${H*0.3} C${W*0.5} ${H*0.26} ${W*0.42} ${H*0.34} ${W*0.34} ${H*0.24}"
+    fill="none" stroke="#5a4326" stroke-width="8" stroke-linecap="round"/>`;
+  let blossom='';
+  const pts=[[0.36,0.24],[0.34,0.3],[0.95,0.33],[0.9,0.4],[0.66,0.2],[0.7,0.27],[0.5,0.27],[0.58,0.16]];
+  for(const [px,py] of pts){
+    for(let k=0;k<6;k++){
+      const a=k/6*Math.PI*2;
+      blossom+=`<circle cx="${W*px+Math.cos(a)*7}" cy="${H*py+Math.sin(a)*7}" r="6" fill="#fbeef1" stroke="#d98aa0" stroke-width="1"/>`;
+    }
+    blossom+=`<circle cx="${W*px}" cy="${H*py}" r="4" fill="#e7b23c"/>`;
+  }
+  // 雉
+  const ph=`<g transform="translate(${W*0.4},${H*0.62})">
+    <path d="M30 0 C60 -10 120 6 150 40 C120 30 70 24 40 18 Z" fill="#1f4f3a"/>
+    <path d="M40 6 C80 4 130 18 158 44 C126 36 78 30 46 22 Z" fill="#2f7a55" opacity=".8"/>
+    <ellipse cx="6" cy="6" rx="34" ry="22" fill="#b5472f"/>
+    <path d="M-6 -2 q-26 -6 -34 14 q22 10 36 -2" fill="#15493a"/>
+    <circle cx="-30" cy="4" r="4" fill="#1f1206"/>
+    <path d="M-44 6 l-16 -2 -14 6 16 2 Z" fill="#caa029"/>
+    <path d="M0 26 l-6 22 M14 28 l-2 24" stroke="#5a4326" stroke-width="3"/>
+  </g>`;
+  // 水辺・芒
+  let grass='';
+  for(let i=0;i<10;i++){
+    const gx=W*0.04+i*16;
+    grass+=`<path d="M${gx} ${H} Q${gx-6} ${H*0.62} ${gx+8} ${H*0.5}" fill="none" stroke="#7d8a4e" stroke-width="2.5"/>`;
+  }
+  const water=`<path d="M0 ${H*0.8} Q${W*0.3} ${H*0.72} ${W*0.5} ${H*0.82} T${W} ${H*0.82} L${W} ${H} L0 ${H} Z" fill="#1f2a3a" opacity=".45"/>`;
+  return goldLeaf(W,H,'#cdb46a','#a98f3e','#86692a')+mist(W,H)+water+tree+blossom+grass+ph;
+},
+
+/* 4. 鳳凰図 */
+houou(W,H){
+  const cx=W*0.4, cy=H*0.42;
+  let tail='';
+  for(let i=0;i<7;i++){
+    const a=(-30+i*16)*Math.PI/180;
+    const len=W*0.42;
+    const ex=cx+Math.cos(a)*len, ey=cy+Math.sin(a)*len+i*4;
+    const col=['#b5472f','#e0992f','#2f6f8a','#caa029','#6a9a4a','#9a3f6a','#3a5a8a'][i];
+    tail+=`<path d="M${cx} ${cy} Q${(cx+ex)/2} ${(cy+ey)/2-30} ${ex} ${ey}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" opacity=".92"/>
+      <circle cx="${ex}" cy="${ey}" r="10" fill="${col}"/><circle cx="${ex}" cy="${ey}" r="4" fill="#fbeedd"/>`;
+  }
+  const body=`<g transform="translate(${cx},${cy})">
+    <path d="M-30 -8 C-70 -30 -70 30 -24 22 C-10 50 40 40 30 6 C50 -6 40 -40 6 -34 C0 -56 -34 -48 -30 -8 Z"
+      fill="#e7c34a" stroke="#7a5a14" stroke-width="2"/>
+    <path d="M-24 22 C-10 50 40 40 30 6" fill="#b5472f" opacity=".55"/>
+    <path d="M-30 -8 q-30 -26 -54 -10 q20 18 44 18" fill="#d98a2c"/>
+    <circle cx="-46" cy="-14" r="5" fill="#1f1206"/>
+    <path d="M-80 -18 l-18 -2 14 8 Z" fill="#b5472f"/>
+    <path d="M-30 -34 q-6 -22 8 -34 q10 14 4 32" fill="#b5472f"/>
+  </g>`;
+  // 桐の枝
+  const branch=`<path d="M${W*0.92} ${H} C${W*0.82} ${H*0.7} ${W*0.98} ${H*0.5} ${W*0.8} ${H*0.34}"
+     fill="none" stroke="#4f3d24" stroke-width="7"/>`;
+  let leaves='';
+  for(const [lx,ly] of [[0.82,0.34],[0.9,0.5],[0.78,0.46],[0.86,0.62]])
+    leaves+=`<ellipse cx="${W*lx}" cy="${H*ly}" rx="20" ry="14" fill="#3f6f4a" transform="rotate(${lx*60} ${W*lx} ${H*ly})"/>`;
+  return goldLeaf(W,H)+branch+leaves+tail+body;
+},
+
+/* 5. 富士桜図 */
+fujiSakura(W,H){
+  const sky=goldLeaf(W,H,'#e7c761','#caa233','#a8801c');
+  // 水の帯
+  let water='';
+  const wy=H*0.62;
+  water+=`<rect x="0" y="${wy}" width="${W}" height="${H-wy}" fill="#23508c"/>`;
+  for(let i=0;i<5;i++){
+    const y=wy+18+i*((H-wy-20)/5);
+    water+=`<path d="M0 ${y} Q${W*0.25} ${y-8} ${W*0.5} ${y} T${W} ${y}" fill="none" stroke="#cfa53a" stroke-width="3" opacity=".7"/>`;
+  }
+  // 富士
+  const fx=W*0.42;
+  const fuji=`<path d="M${fx-180} ${wy+30} C${fx-120} ${wy-10} ${fx-40} ${H*0.2} ${fx} ${H*0.16}
+      C${fx+40} ${H*0.2} ${fx+150} ${wy-6} ${fx+210} ${wy+34} Z"
+      fill="#4f9fc4"/>
+    <path d="M${fx-60} ${H*0.28} C${fx-30} ${H*0.2} ${fx} ${H*0.16} ${fx+8} ${H*0.16}
+      C${fx+30} ${H*0.2} ${fx+58} ${H*0.27} ${fx+70} ${H*0.3}
+      C${fx+40} ${H*0.26} ${fx-30} ${H*0.27} ${fx-60} ${H*0.28} Z" fill="#eaf4f8"/>
+    <g stroke="#eaf4f8" stroke-width="4" opacity=".8">
+      <path d="M${fx-20} ${H*0.3} l-8 26"/><path d="M${fx+6} ${H*0.31} l0 28"/><path d="M${fx+30} ${H*0.3} l8 24"/></g>`;
+  // 桜の枝
+  let sakura=`<path d="M${W} ${H*0.12} C${W*0.85} ${H*0.2} ${W*0.8} ${H*0.3} ${W*0.7} ${H*0.5}"
+     fill="none" stroke="#5a4530" stroke-width="6" stroke-linecap="round"/>
+     <path d="M${W*0.86} ${H*0.18} C${W*0.8} ${H*0.3} ${W*0.78} ${H*0.4} ${W*0.74} ${H*0.56}"
+     fill="none" stroke="#5a4530" stroke-width="4"/>`;
+  for(let i=0;i<22;i++){
+    const t=i/22;
+    const px=W*(0.7+0.3*(1-t))+ (i%3-1)*16;
+    const py=H*(0.12+0.46*t)+ (i%2?10:-8);
+    for(let k=0;k<5;k++){const a=k/5*Math.PI*2;
+      sakura+=`<circle cx="${px+Math.cos(a)*5}" cy="${py+Math.sin(a)*5}" r="4.4" fill="#f6cdda"/>`;}
+    sakura+=`<circle cx="${px}" cy="${py}" r="2.4" fill="#c45a78"/>`;
+  }
+  return sky+water+fuji+sakura;
+},
+
+/* 6. 雲龍図（水墨） */
+unryu(W,H){
+  const bg=`<rect width="${W}" height="${H}" fill="#e8e2d4"/>
+    <rect width="${W}" height="${H}" fill="url(#sm)"/>
+    <defs><radialGradient id="sm" cx="0.4" cy="0.4" r="0.8">
+      <stop offset="0" stop-color="#f2eee2"/><stop offset="1" stop-color="#b9b3a2"/></radialGradient></defs>`;
+  let ink='';
+  for(let i=0;i<7;i++) ink+=cloud(W*(0.1+0.13*i),H*(0.2+(i%3)*0.22),1.1,'#5d584c',0.5);
+  const cx=W*0.45,cy=H*0.45;
+  const dragon=`<g stroke="#23201a" fill="none" stroke-linecap="round">
+    <path d="M${W*0.95} ${H*0.2} C${W*0.7} ${H*0.3} ${W*0.66} ${H*0.62} ${W*0.4} ${H*0.58}
+       C${W*0.18} ${H*0.55} ${W*0.16} ${H*0.28} ${W*0.32} ${H*0.26}"
+       stroke="#2a261f" stroke-width="20"/>
+    <path d="M${W*0.95} ${H*0.2} C${W*0.7} ${H*0.3} ${W*0.66} ${H*0.62} ${W*0.4} ${H*0.58}
+       C${W*0.18} ${H*0.55} ${W*0.16} ${H*0.28} ${W*0.32} ${H*0.26}"
+       stroke="#6b6456" stroke-width="20" stroke-dasharray="2 22" opacity=".7"/>
+    <g transform="translate(${W*0.32},${H*0.24})" stroke-width="3">
+      <path d="M0 0 q-30 -14 -50 8 q14 26 44 16 q-12 18 6 30 q26 0 24 -26" fill="#cfc8b6"/>
+      <circle cx="-18" cy="6" r="4" fill="#23201a"/>
+      <path d="M2 -16 l8 -20 M-18 -16 l-2 -22" stroke-width="5"/>
+      <path d="M-50 8 l-22 -6 M-46 24 l-22 6"/>
+    </g>
+    <g stroke-width="6">
+      <path d="M${W*0.66} ${H*0.42} l24 -2 M${W*0.7} ${H*0.5} l24 6 M${W*0.5} ${H*0.6} l-6 24"/>
+    </g>
+  </g>`;
+  return bg+ink+dragon;
+},
+
+/* 7. 松に鶴図 */
+matsuTsuru(W,H){
+  let pine=`<path d="M${W*0.22} ${H} C${W*0.15} ${H*0.55} ${W*0.34} ${H*0.5} ${W*0.2} ${H*0.18}"
+     fill="none" stroke="#4a3a22" stroke-width="20" stroke-linecap="round"/>
+   <path d="M${W*0.24} ${H*0.46} C${W*0.5} ${H*0.4} ${W*0.7} ${H*0.46} ${W*0.96} ${H*0.36}"
+     fill="none" stroke="#4a3a22" stroke-width="12" stroke-linecap="round"/>
+   <path d="M${W*0.2} ${H*0.28} C${W*0.36} ${H*0.24} ${W*0.5} ${H*0.3} ${W*0.62} ${H*0.22}"
+     fill="none" stroke="#4a3a22" stroke-width="9" stroke-linecap="round"/>`;
+  let needles='';
+  const clumps=[[0.2,0.18],[0.62,0.22],[0.96,0.36],[0.78,0.4],[0.44,0.3],[0.34,0.46]];
+  for(const [px,py] of clumps){
+    for(let k=0;k<12;k++){const a=k/12*Math.PI*2;
+      needles+=`<ellipse cx="${W*px}" cy="${H*py}" rx="30" ry="12" transform="rotate(${k*30} ${W*px} ${H*py})" fill="#235c2e" opacity=".5"/>`;}
+    needles+=`<circle cx="${W*px}" cy="${H*py}" r="10" fill="#2f7a3a"/>`;
+  }
+  const crane=(x,y,s)=>`<g transform="translate(${x},${y}) scale(${s})">
+    <path d="M0 0 C40 -8 70 8 92 34 C64 28 30 22 6 18 Z" fill="#f6f2e8" stroke="#cfc6b2" stroke-width="1.5"/>
+    <path d="M30 14 C56 16 78 26 92 38 L70 40 C50 34 34 28 24 22 Z" fill="#1f1c16"/>
+    <ellipse cx="-6" cy="2" rx="16" ry="11" fill="#f6f2e8"/>
+    <path d="M-18 -2 q-22 -10 -34 0 q18 12 34 4" fill="#f6f2e8" stroke="#cfc6b2" stroke-width="1"/>
+    <circle cx="-44" cy="0" r="6" fill="#b5472f"/>
+    <path d="M-52 1 l-16 0 12 4 Z" fill="#1f1c16"/>
+    <path d="M8 18 l-4 26 M22 20 l2 26" stroke="#1f1c16" stroke-width="2.4"/>
+  </g>`;
+  return goldLeaf(W,H,'#d9bd62','#b3953c','#8e7028')+mist(W,H)+pine+needles+
+    crane(W*0.5,H*0.74,1.0)+crane(W*0.74,H*0.82,0.7);
+},
+
+/* 8. 富嶽怒濤図 */
+nami(W,H){
+  const bg=`<rect width="${W}" height="${H}" fill="#e9e3d2"/>
+    ${mist(W,H)}`;
+  // 富士
+  const fx=W*0.7;
+  const fuji=`<path d="M${fx-90} ${H*0.62} L${fx} ${H*0.34} L${fx+90} ${H*0.62} Z" fill="#5a6f86"/>
+    <path d="M${fx-30} ${H*0.46} L${fx} ${H*0.34} L${fx+30} ${H*0.46} L${fx+12} ${H*0.5} L${fx-6} ${H*0.44} L${fx-18} ${H*0.5} Z" fill="#f2f4f6"/>`;
+  // 大波
+  let waves='';
+  const wave=(ox,oy,sc,col)=>{
+    let g=`<g transform="translate(${ox},${oy}) scale(${sc})">
+      <path d="M0 60 C40 -30 140 -50 200 10 C170 -10 120 0 110 30 C150 6 180 20 184 40
+               C150 24 120 40 130 64 C90 30 40 70 0 60 Z" fill="${col}"/>
+      <path d="M0 60 C40 -30 140 -50 200 10" fill="none" stroke="#ffffff" stroke-width="3" opacity=".8"/>`;
+    // 飛沫
+    for(let k=0;k<6;k++) g+=`<circle cx="${110+k*14}" cy="${20-(k%3)*10}" r="4" fill="#fff" opacity=".85"/>`;
+    return g+`</g>`;
+  };
+  waves+=wave(W*0.02,H*0.5,1.0,'#2f5e86');
+  waves+=wave(W*0.3,H*0.62,0.8,'#3f6e96');
+  waves+=`<path d="M0 ${H} L0 ${H*0.74} C${W*0.3} ${H*0.64} ${W*0.6} ${H*0.84} ${W} ${H*0.72} L${W} ${H} Z" fill="#244e74"/>`;
+  return bg+fuji+waves;
+},
+
+/* 9. 紅葉に流水図 */
+momiji(W,H){
+  // 流水
+  let river=`<path d="M0 ${H*0.3} C${W*0.3} ${H*0.5} ${W*0.2} ${H*0.8} ${W*0.5} ${H}
+     L0 ${H} Z" fill="#2a5f86"/>
+    <path d="M${W} ${H*0.5} C${W*0.7} ${H*0.6} ${W*0.8} ${H*0.86} ${W*0.5} ${H} L${W} ${H} Z" fill="#3a6f96" opacity=".8"/>`;
+  for(let i=0;i<6;i++){
+    river+=`<path d="M${W*0.05} ${H*(0.4+i*0.09)} C${W*0.25} ${H*(0.5+i*0.08)} ${W*0.2} ${H*(0.7+i*0.04)} ${W*0.38} ${H*(0.84+i*0.02)}"
+      fill="none" stroke="#cfe2ee" stroke-width="2" opacity=".55"/>`;
+  }
+  // 楓の枝
+  let branch=`<path d="M0 ${H*0.1} C${W*0.3} ${H*0.16} ${W*0.5} ${H*0.1} ${W*0.78} ${H*0.2}"
+     fill="none" stroke="#4f3a24" stroke-width="6" stroke-linecap="round"/>
+   <path d="M${W*0.4} ${H*0.13} C${W*0.5} ${H*0.24} ${W*0.55} ${H*0.34} ${W*0.6} ${H*0.46}"
+     fill="none" stroke="#4f3a24" stroke-width="4"/>`;
+  const leaf=(x,y,s,c)=>{let g=`<g transform="translate(${x},${y}) scale(${s})" fill="${c}">`;
+    for(let k=0;k<5;k++){const a=(-90+k*45-90)*Math.PI/180;
+      g+=`<path d="M0 0 L${Math.cos(a)*12} ${Math.sin(a)*12} L${Math.cos(a+0.3)*7} ${Math.sin(a+0.3)*7} Z"/>`;}
+    return g+`</g>`;};
+  let leaves='';
+  const cols=['#b5331f','#d4632a','#e0992f','#a8451f'];
+  const lp=[[0.2,0.14],[0.45,0.13],[0.7,0.2],[0.58,0.4],[0.85,0.26],[0.33,0.2],[0.5,0.5],[0.66,0.56]];
+  lp.forEach((p,i)=>leaves+=leaf(W*p[0],H*p[1],1+(i%3)*0.3,cols[i%4]));
+  // 散る葉
+  for(let i=0;i<7;i++) leaves+=leaf(W*(0.1+i*0.06),H*(0.6+(i%3)*0.12),0.8,cols[i%4]);
+  return goldLeaf(W,H,'#cdb05c','#a98c36','#856826')+river+branch+leaves;
+},
+
+/* 10. 月に芒図 */
+tsukiSusuki(W,H){
+  const bg=`<rect width="${W}" height="${H}" fill="#1d2230"/>
+    <rect width="${W}" height="${H}" fill="url(#ng)"/>
+    <defs><linearGradient id="ng" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a3145"/><stop offset="1" stop-color="#10131c"/></linearGradient></defs>`;
+  const mx=W*0.7,my=H*0.3;
+  const moon=`<circle cx="${mx}" cy="${my}" r="62" fill="#f3ecd0"/>
+    <circle cx="${mx}" cy="${my}" r="62" fill="none" stroke="#fffdf2" stroke-width="2" opacity=".5"/>
+    <circle cx="${mx}" cy="${my}" r="84" fill="#f3ecd0" opacity=".08"/>
+    <circle cx="${mx-18}" cy="${my-12}" r="10" fill="#e3dabb" opacity=".5"/>
+    <circle cx="${mx+16}" cy="${my+18}" r="7" fill="#e3dabb" opacity=".4"/>`;
+  // 雲帯
+  let band='';
+  for(let i=0;i<3;i++) band+=`<rect x="0" y="${H*(0.34+i*0.06)}" width="${W}" height="10" fill="#3a4258" opacity=".5"/>`;
+  // 芒
+  let susuki='';
+  for(let i=0;i<16;i++){
+    const gx=W*0.04+i*((W*0.92)/16)+(i%2?6:-4);
+    const sway=(i%3-1)*18;
+    susuki+=`<path d="M${gx} ${H} C${gx+sway*0.4} ${H*0.7} ${gx+sway} ${H*0.55} ${gx+sway*1.6} ${H*0.42}"
+      fill="none" stroke="#b7ad86" stroke-width="2"/>`;
+    // 穂
+    const hx=gx+sway*1.6, hy=H*0.42;
+    for(let k=0;k<7;k++){const a=(-100+k*16)*Math.PI/180;
+      susuki+=`<path d="M${hx} ${hy} L${hx+Math.cos(a)*18} ${hy+Math.sin(a)*18}" stroke="#e9e0c0" stroke-width="1.6" opacity=".85"/>`;}
+  }
+  return bg+band+moon+susuki;
+},
+};
+
+/* ---- 屏風の定義 ---- */
+const SCREENS = [
+  {key:'ryuko',       panels:6, ttl:'トラとリュウ',   meta:'タケのもりで、つよいトラがガオー！ そらにはリュウもいるよ'},
+  {key:'fujinRaijin', panels:2, ttl:'かぜとかみなりのかみさま', meta:'かぜをおこすかみさまと、ゴロゴロかみなりのかみさま'},
+  {key:'kacho',       panels:6, ttl:'おはなと とり',  meta:'うめのきに、きれいなとりさんがとまっているよ'},
+  {key:'houou',       panels:4, ttl:'ほうおう',       meta:'にじいろのしっぽがながーい、まぼろしのとり'},
+  {key:'fujiSakura',  panels:4, ttl:'ふじさんと さくら', meta:'あおいふじさんと、ピンクのさくらがきれい'},
+  {key:'unryu',       panels:6, ttl:'くもの中のリュウ', meta:'すみでかいた、もくもくくもからでてくるリュウ'},
+  {key:'matsuTsuru',  panels:6, ttl:'まつと つる',     meta:'おおきなまつのきと、しろいつるさん'},
+  {key:'nami',        panels:6, ttl:'おおきな なみ',   meta:'ザブーン！ うみのなみと、とおくのふじさん'},
+  {key:'momiji',      panels:4, ttl:'もみじと かわ',   meta:'まっかなもみじが、かわにながれていくよ'},
+  {key:'tsukiSusuki', panels:6, ttl:'おつきさまと すすき', meta:'よるのおそら。まんまるおつきさまとススキ'},
+];
+
+const PANEL_W = 78;   // 1パネルの基準幅(px)
+const ART_H   = 210;  // 高さ
+
+function buildArt(key, totalW){
+  const inner = ART[key](totalW, ART_H);
+  const svg = `<svg xmlns="${SVGNS}" width="${totalW}" height="${ART_H}" viewBox="0 0 ${totalW} ${ART_H}">${inner}</svg>`;
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+
+let SHIMMER = true;
+
+function makeByobu(cfg){
+  const n = cfg.panels;
+  const totalW = PANEL_W * n;
+  const uri = buildArt(cfg.key, totalW);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'byobu';
+  const stage = document.createElement('div');
+  stage.className = 'stage';
+  const panels = document.createElement('div');
+  panels.className = 'panels';
+
+  for(let i=0;i<n;i++){
+    const p = document.createElement('div');
+    p.className = 'panel ' + (i%2===0 ? 'fold-l':'fold-r');
+    p.style.width = PANEL_W+'px';
+    p.style.setProperty('--art-w', totalW+'px');
+    p.style.backgroundImage = `url("${uri}")`;
+    p.style.backgroundPositionX = (-i*PANEL_W)+'px';
+    p.dataset.idx = i;
+    panels.appendChild(p);
+  }
+  stage.appendChild(panels);
+  wrap.appendChild(stage);
+
+  // クリックで開閉
+  wrap.addEventListener('click',()=>{
+    wrap.dataset.open = wrap.dataset.open==='1'?'0':'1';
+    applyFold(wrap, wrap.dataset.open==='1'?6:currentAngle);
+  });
+  return wrap;
+}
+
+let currentAngle = 34;
+
+function applyFold(byobu, angle){
+  const rad = angle*Math.PI/180;
+  const cos = Math.cos(rad);
+  const panels = byobu.querySelectorAll('.panel');
+  panels.forEach((p)=>{
+    const i = +p.dataset.idx;
+    const dir = i%2===0 ? 1 : -1;
+    p.style.width = (PANEL_W*cos).toFixed(2)+'px';
+    p.style.transform = `rotateY(${dir*angle}deg)`;
+    const shade = SHIMMER ? (0.06 + Math.sin(rad)*0.5).toFixed(3) : (0.04+Math.sin(rad)*0.25).toFixed(3);
+    const hi = SHIMMER ? (0.12 + Math.sin(rad)*0.35).toFixed(3) : (Math.sin(rad)*0.12).toFixed(3);
+    p.style.setProperty('--shade', shade);
+    p.style.setProperty('--hi', hi);
+  });
+}
+
+function applyFoldAll(angle){
+  currentAngle = angle;
+  document.querySelectorAll('.byobu').forEach(b=>{
+    if(b.dataset.open==='1') return;
+    applyFold(b, angle);
+  });
+}
+
+/* ---- 構築 ---- */
+const grid = document.getElementById('grid');
+SCREENS.forEach(cfg=>{
+  const card = document.createElement('div');
+  card.className='card';
+  card.innerHTML = `<div class="caption"><div class="ttl">${cfg.ttl}</div><div class="meta">${cfg.meta}</div></div>`;
+  const b = makeByobu(cfg);
+  card.appendChild(b);
+  grid.appendChild(card);
+});
+applyFoldAll(34);
+
+/* ---- コントロール ---- */
+const angleEl = document.getElementById('angle');
+angleEl.addEventListener('input',()=>applyFoldAll(+angleEl.value));
+document.getElementById('openAll').addEventListener('click',()=>{
+  document.querySelectorAll('.byobu').forEach(b=>b.dataset.open='0');
+  angleEl.value=8; applyFoldAll(8);
+});
+document.getElementById('foldAll').addEventListener('click',()=>{
+  document.querySelectorAll('.byobu').forEach(b=>b.dataset.open='0');
+  angleEl.value=48; applyFoldAll(48);
+});
+const shimmerBtn = document.getElementById('shimmer');
+shimmerBtn.addEventListener('click',()=>{
+  SHIMMER=!SHIMMER;
+  shimmerBtn.classList.toggle('active',SHIMMER);
+  shimmerBtn.textContent = '金箔の揺らぎ '+(SHIMMER?'ON':'OFF');
+  applyFoldAll(+angleEl.value);
+});
+
+/* ---- 金箔の微かな揺らぎアニメーション ---- */
+let t=0;
+function loop(){
+  if(SHIMMER){
+    t+=0.02;
+    const base=+angleEl.value;
+    document.querySelectorAll('.byobu').forEach((b,bi)=>{
+      if(b.dataset.open==='1') return;
+      const wob = Math.sin(t+bi)*2.2;
+      applyFold(b, base+wob);
+    });
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
